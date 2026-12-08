@@ -4,16 +4,34 @@
   const NAMESPACE = 'PUNISH_BASE_PUSH_V1';
   const DEVICE_KEY = 'punish_base_push_device_v1';
   const REQUEST_TIMEOUT = 30000;
-  // Les champs financiers restent dans le contrat pour préserver les choix du téléphone.
-  const SHOW_FINANCIAL_ALERTS = false;
   const ALERTS = [
-    ['packNouveau', 'Nouveau pack créé par un client'],
+    ['packNouveau', 'Nouveau pack créé'],
     ['packModifie', 'Pack modifié'],
     ['packPaiement', 'Paiement d’un pack mis à jour'],
     ['packRemise', 'Remise d’un pack'],
     ['packSupprime', 'Pack supprimé'],
-    ['depense', 'Dépenses mises à jour'],
-    ['reglement', 'Règlements enregistrés']
+    ['encaissements', 'Encaissements'],
+    ['depenses', 'Dépenses'],
+    ['psp', 'Paiements PSP'],
+    ['reglements', 'Règlements'],
+    ['avances', 'Avances'],
+    ['repartition', 'Répartition'],
+    ['fondsTiers', 'Fonds de tiers'],
+    ['evenements', 'Événements'],
+    ['preparation', 'Préparation'],
+    ['stocks', 'Stocks'],
+    ['catalogue', 'Catalogue'],
+    ['organisateurs', 'Organisateurs'],
+    ['entreprise', 'Entreprise'],
+    ['liensClients', 'Liens clients'],
+    ['partages', 'Partages'],
+    ['consultations', 'Consultations']
+  ];
+  const ALERT_GROUPS = [
+    ['Packs perso', ALERTS.slice(0, 5)],
+    ['Comptes', ALERTS.slice(5, 12)],
+    ['Organisation', ALERTS.slice(12, 18)],
+    ['Partage', ALERTS.slice(18, 21)]
   ];
   const UPDATE_PREFERENCES = 'Mettez à jour le menu de l’application et le relais de notifications pour gérer les choix de ce téléphone.';
   const frame = document.querySelector('#app iframe, iframe#app');
@@ -41,7 +59,7 @@
   let ui;
 
   function defaultPreferences() {
-    return Object.fromEntries(ALERTS.map(([key]) => [key, key === 'packNouveau']));
+    return Object.fromEntries(ALERTS.map(([key]) => [key, key === 'packNouveau' || !key.startsWith('pack')]));
   }
   function samePreferences(left, right) {
     return ALERTS.every(([key]) => left[key] === right[key]);
@@ -256,6 +274,8 @@
       ui.preferences[key].checked = draftPreferences[key];
       ui.preferences[key].disabled = !canEdit;
     }
+    ui.selectAll.disabled = !canEdit;
+    ui.selectNone.disabled = !canEdit;
     ui.savePreferences.disabled = !canEdit || !deviceId || !preferencesDirty;
     ui.cancelPreferences.hidden = !preferencesDirty;
     ui.cancelPreferences.disabled = busy || preferencesBusy;
@@ -344,6 +364,14 @@
   function editPreferences(key, checked) {
     if (ui.preferences[key].disabled) return;
     draftPreferences[key] = checked;
+    updateDraftState();
+  }
+  function editAllPreferences(checked) {
+    if (ui.selectAll.disabled || ui.selectNone.disabled) return;
+    for (const [key] of ALERTS) draftPreferences[key] = checked;
+    updateDraftState();
+  }
+  function updateDraftState() {
     preferencesDirty = !samePreferences(savedPreferences, draftPreferences);
     ui.unsaved.hidden = true;
     setPreferencesResult(preferencesDirty ? (deviceId ? 'Choix modifiés, pas encore enregistrés sur ce téléphone.' : 'Choix prêts. Activez les notifications pour les enregistrer sur ce téléphone.') : 'Vos choix sont inchangés.');
@@ -536,7 +564,7 @@
   function createUI() {
     if (ui) return;
     const style = document.createElement('style');
-    style.textContent = '.pb-push-dialog{color:#fff;background:#151515;border:1px solid #666;border-radius:16px;padding:22px;width:min(420px,calc(100vw - 48px));max-height:calc(100dvh - 60px);box-sizing:border-box;overflow:auto;font:15px/1.5 Arial,sans-serif}.pb-push-dialog::backdrop{background:#0009}.pb-push-dialog h2{margin:0 36px 18px 0;font-size:21px}.pb-push-dialog p{margin:12px 0;overflow-wrap:anywhere}.pb-push-dialog .pb-push-hint{color:#ccc;font-size:14px}.pb-push-dialog button{font:inherit;cursor:pointer;border:1px solid #777;border-radius:8px;padding:10px 12px;min-height:44px;color:#fff;background:#303030}.pb-push-dialog button:disabled{opacity:.5;cursor:default}.pb-push-dialog button:focus-visible,.pb-push-dialog input:focus-visible{outline:3px solid #fff;outline-offset:3px}.pb-push-close{position:absolute;right:13px;top:12px;min-width:44px}.pb-push-actions{display:flex;flex-direction:column;gap:10px;margin-top:18px}.pb-push-dialog [hidden]{display:none}.pb-push-dialog fieldset{margin:18px 0;padding:10px 12px;border:1px solid #777;border-radius:10px;min-width:0}.pb-push-dialog legend{padding:0 6px;font-weight:bold}.pb-push-choice{display:flex;align-items:center;gap:12px;min-height:44px;padding:4px 0;cursor:pointer}.pb-push-choice input{width:24px;height:24px;flex-shrink:0;accent-color:#b9e8ba}.pb-push-unsaved{border:1px solid #efcc89;border-radius:8px;padding:12px;margin:16px 0}.pb-push-result{min-height:1.5em;color:#d4ecd4}.pb-push-result[data-error=true]{color:#ffbaba}';
+    style.textContent = '.pb-push-dialog{color:#fff;background:#151515;border:1px solid #666;border-radius:16px;padding:22px;width:min(420px,calc(100vw - 48px));max-height:calc(100dvh - 60px);box-sizing:border-box;overflow:auto;font:15px/1.5 Arial,sans-serif}.pb-push-dialog::backdrop{background:#0009}.pb-push-dialog h2{margin:0 36px 18px 0;font-size:21px}.pb-push-dialog p{margin:12px 0;overflow-wrap:anywhere}.pb-push-dialog .pb-push-hint{color:#ccc;font-size:14px}.pb-push-dialog button{font:inherit;cursor:pointer;border:1px solid #777;border-radius:8px;padding:10px 12px;min-height:44px;color:#fff;background:#303030}.pb-push-dialog button:disabled{opacity:.5;cursor:default}.pb-push-dialog button:focus-visible,.pb-push-dialog input:focus-visible,.pb-push-dialog summary:focus-visible{outline:3px solid #fff;outline-offset:3px}.pb-push-close{position:absolute;right:13px;top:12px;min-width:44px}.pb-push-actions{display:flex;flex-direction:column;gap:10px;margin-top:18px}.pb-push-dialog [hidden]{display:none}.pb-push-selection-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.pb-push-selection-actions button{flex:1;min-width:130px}.pb-push-group{margin:10px 0;border:1px solid #777;border-radius:10px}.pb-push-group summary{padding:12px;min-height:44px;box-sizing:border-box;font-weight:bold;cursor:pointer}.pb-push-group summary span{float:right;font-weight:normal;font-size:13px;color:#ccc}.pb-push-dialog fieldset{margin:0;padding:0 12px 8px;border:0;min-width:0}.pb-push-choice{display:flex;align-items:center;gap:12px;min-height:44px;padding:4px 0;cursor:pointer}.pb-push-choice input{width:24px;height:24px;flex-shrink:0;accent-color:#b9e8ba}.pb-push-unsaved{border:1px solid #efcc89;border-radius:8px;padding:12px;margin:16px 0}.pb-push-result{min-height:1.5em;color:#d4ecd4}.pb-push-result[data-error=true]{color:#ffbaba}';
     document.head.appendChild(style);
     const dialog = document.createElement('dialog');
     dialog.id = 'pb-push-dialog';
@@ -544,14 +572,17 @@
     dialog.setAttribute('aria-labelledby', 'pb-push-title');
     dialog.setAttribute('aria-modal', 'true');
     const choices = entries => entries.map(([key, label]) => '<label class="pb-push-choice" for="pb-push-' + key + '"><input type="checkbox" id="pb-push-' + key + '" data-preference="' + key + '"><span>' + label + '</span></label>').join('');
-    dialog.innerHTML = '<button type="button" class="pb-push-close" aria-label="Fermer">×</button><h2 id="pb-push-title">Notifications téléphone</h2><p class="pb-push-state" role="status" aria-live="polite"></p><p class="pb-push-hint"></p><p id="pb-push-choices-hint">Ces choix s’appliquent uniquement à ce téléphone.</p><div aria-describedby="pb-push-choices-hint"><fieldset><legend>Packs perso</legend>' + choices(ALERTS.slice(0, 5)) + '</fieldset><fieldset' + (SHOW_FINANCIAL_ALERTS ? '' : ' hidden') + '><legend>Dépenses et règlements</legend>' + choices(ALERTS.slice(5)) + '</fieldset></div><p class="pb-push-preferences-result pb-push-result" role="status" aria-live="polite"></p><div class="pb-push-actions"><button type="button" data-action="save-preferences">Enregistrer mes choix</button><button type="button" data-action="cancel-preferences" hidden>Annuler mes modifications</button><button type="button" data-action="retry-preferences" hidden>Réessayer le chargement</button></div><div class="pb-push-unsaved" hidden><p>Vos choix ne sont pas encore enregistrés sur ce téléphone. Vous pouvez les conserver pour continuer, ou fermer sans enregistrer.</p><div class="pb-push-actions"><button type="button" data-action="keep-draft">Continuer mes choix</button><button type="button" data-action="discard-draft">Fermer sans enregistrer</button></div></div><div class="pb-push-actions"><button type="button" data-action="enable">Activer sur ce téléphone</button><button type="button" data-action="disable">Désactiver sur ce téléphone</button><button type="button" data-action="test">Tester</button></div><p class="pb-push-result pb-push-operation-result" role="status" aria-live="polite"></p>';
+    const groups = ALERT_GROUPS.map(([label, entries], index) => '<details class="pb-push-group"' + (index === 0 ? ' open' : '') + '><summary>' + label + '<span>' + entries.length + ' types</span></summary><fieldset aria-label="' + label + '">' + choices(entries) + '</fieldset></details>').join('');
+    dialog.innerHTML = '<button type="button" class="pb-push-close" aria-label="Fermer">×</button><h2 id="pb-push-title">Notifications téléphone</h2><p class="pb-push-state" role="status" aria-live="polite"></p><p class="pb-push-hint"></p><p id="pb-push-choices-hint">Ces choix s’appliquent uniquement à ce téléphone, pour les actions des autres personnes. Les consultations sont regroupées sur 30 minutes. Les notifications ne contiennent ni montants ni coordonnées de contact.</p><div class="pb-push-selection-actions"><button type="button" data-action="select-all">Tout activer</button><button type="button" data-action="select-none">Tout désactiver</button></div><div aria-describedby="pb-push-choices-hint">' + groups + '</div><p class="pb-push-preferences-result pb-push-result" role="status" aria-live="polite"></p><div class="pb-push-actions"><button type="button" data-action="save-preferences">Enregistrer mes choix</button><button type="button" data-action="cancel-preferences" hidden>Annuler mes modifications</button><button type="button" data-action="retry-preferences" hidden>Réessayer le chargement</button></div><div class="pb-push-unsaved" hidden><p>Vos choix ne sont pas encore enregistrés sur ce téléphone. Vous pouvez les conserver pour continuer, ou fermer sans enregistrer.</p><div class="pb-push-actions"><button type="button" data-action="keep-draft">Continuer mes choix</button><button type="button" data-action="discard-draft">Fermer sans enregistrer</button></div></div><div class="pb-push-actions"><button type="button" data-action="enable">Activer sur ce téléphone</button><button type="button" data-action="disable">Désactiver sur ce téléphone</button><button type="button" data-action="test">Tester</button></div><p class="pb-push-result pb-push-operation-result" role="status" aria-live="polite"></p>';
     document.body.appendChild(dialog);
-    ui = { dialog, close: dialog.querySelector('.pb-push-close'), state: dialog.querySelector('.pb-push-state'), hint: dialog.querySelector('.pb-push-hint'), result: dialog.querySelector('.pb-push-operation-result'), enable: dialog.querySelector('[data-action="enable"]'), disable: dialog.querySelector('[data-action="disable"]'), test: dialog.querySelector('[data-action="test"]'), preferencesResult: dialog.querySelector('.pb-push-preferences-result'), savePreferences: dialog.querySelector('[data-action="save-preferences"]'), cancelPreferences: dialog.querySelector('[data-action="cancel-preferences"]'), retryPreferences: dialog.querySelector('[data-action="retry-preferences"]'), unsaved: dialog.querySelector('.pb-push-unsaved'), keep: dialog.querySelector('[data-action="keep-draft"]'), discard: dialog.querySelector('[data-action="discard-draft"]'), preferences: Object.fromEntries(ALERTS.map(([key]) => [key, dialog.querySelector('[data-preference="' + key + '"]')])) };
+    ui = { dialog, selectAll: dialog.querySelector('[data-action="select-all"]'), selectNone: dialog.querySelector('[data-action="select-none"]'), close: dialog.querySelector('.pb-push-close'), state: dialog.querySelector('.pb-push-state'), hint: dialog.querySelector('.pb-push-hint'), result: dialog.querySelector('.pb-push-operation-result'), enable: dialog.querySelector('[data-action="enable"]'), disable: dialog.querySelector('[data-action="disable"]'), test: dialog.querySelector('[data-action="test"]'), preferencesResult: dialog.querySelector('.pb-push-preferences-result'), savePreferences: dialog.querySelector('[data-action="save-preferences"]'), cancelPreferences: dialog.querySelector('[data-action="cancel-preferences"]'), retryPreferences: dialog.querySelector('[data-action="retry-preferences"]'), unsaved: dialog.querySelector('.pb-push-unsaved'), keep: dialog.querySelector('[data-action="keep-draft"]'), discard: dialog.querySelector('[data-action="discard-draft"]'), preferences: Object.fromEntries(ALERTS.map(([key]) => [key, dialog.querySelector('[data-preference="' + key + '"]')])) };
     resetPreferences();
     ui.close.addEventListener('click', () => closePanel());
     ui.enable.addEventListener('click', enable);
     ui.disable.addEventListener('click', disable);
     ui.test.addEventListener('click', test);
+    ui.selectAll.addEventListener('click', () => editAllPreferences(true));
+    ui.selectNone.addEventListener('click', () => editAllPreferences(false));
     ui.savePreferences.addEventListener('click', savePreferences);
     ui.cancelPreferences.addEventListener('click', cancelPreferences);
     ui.retryPreferences.addEventListener('click', loadPreferences);
