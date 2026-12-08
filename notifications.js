@@ -444,25 +444,29 @@
       const persisted = saveDeviceId(id);
       uncertain = false;
       removalPending = false;
-      if (chosen || Object.prototype.hasOwnProperty.call(result, 'preferences')) {
-        try {
-          const preferences = confirmedPreferences(result, id);
-          if (chosen && !samePreferences(preferences, chosen)) throw new Error(UPDATE_PREFERENCES);
-          adoptPreferences(preferences, id);
-          setPreferencesResult('Vos choix sont enregistrés sur ce téléphone.');
-        } catch (_) {
-          preferencesOperation++;
+      const operation = ++preferencesOperation;
+      try {
+        let confirmation = result;
+        if (!Object.prototype.hasOwnProperty.call(result, 'preferences')) {
+          // L’inscription sans choix explicites peut omettre les préférences enregistrées.
           preferencesDevice = '';
-          preferencesPhase = 'error';
-          setPreferencesResult('Choix non confirmés. ' + UPDATE_PREFERENCES, true);
-          throw new Error('Ce téléphone est inscrit, mais ses choix d’alertes n’ont pas été confirmés. ' + UPDATE_PREFERENCES);
+          preferencesPhase = 'loading';
+          setPreferencesResult('Chargement des choix de ce téléphone…');
+          paint();
+          confirmation = successful(await request('lirePreferences', { deviceId: id }, expected));
         }
-      } else {
-        // Une inscription ancienne reste valable sans prétendre avoir enregistré les choix.
-        preferencesOperation++;
+        if (!currentPreferencesOperation(expected, operation, id)) return;
+        const preferences = confirmedPreferences(confirmation, id);
+        if (chosen && !samePreferences(preferences, chosen)) throw new Error(UPDATE_PREFERENCES);
+        adoptPreferences(preferences, id);
+        setPreferencesResult('Vos choix sont enregistrés sur ce téléphone.');
+      } catch (error) {
+        if (!currentPreferencesOperation(expected, operation, id)) return;
         preferencesDevice = '';
         preferencesPhase = 'error';
-        setPreferencesResult(UPDATE_PREFERENCES, true);
+        const message = preferencesErrorText(error);
+        setPreferencesResult('Choix non confirmés. ' + message, true);
+        throw new Error('Ce téléphone est inscrit, mais ses choix d’alertes n’ont pas été confirmés. ' + message);
       }
       setResult(persisted ? 'Notifications activées sur ce téléphone.' : 'Notifications activées pour cette session. Le navigateur empêche de mémoriser ce téléphone.');
     } catch (error) {
